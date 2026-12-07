@@ -1,0 +1,47 @@
+name: Build WCFixJump + WCPopDiag
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build dylibs
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          clang -target arm64-apple-ios15.0 \
+            -isysroot "$SDK" \
+            -fobjc-arc -O2 -Wall \
+            -dynamiclib \
+            -install_name @loader_path/WCFixJump.dylib \
+            -Wl,-adhoc_codesign \
+            -o WCFixJump.dylib \
+            WCFixJump.m \
+            -framework Foundation
+          clang -target arm64-apple-ios15.0 \
+            -isysroot "$SDK" \
+            -fobjc-arc -O2 -Wall \
+            -dynamiclib \
+            -install_name @loader_path/WCPopDiag.dylib \
+            -Wl,-adhoc_codesign \
+            -o WCPopDiag.dylib \
+            WCPopDiag.m \
+            -framework Foundation -framework UIKit
+          file WCFixJump.dylib WCPopDiag.dylib
+          otool -L WCFixJump.dylib || true
+          otool -L WCPopDiag.dylib || true
+          zip -9 WCFixJump-package.zip WCFixJump.dylib README.zh-CN.md
+          zip -9 WCPopDiag-package.zip WCPopDiag.dylib README-DIAG.zh-CN.md
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: WCFixJump-and-WCPopDiag
+          path: |
+            WCFixJump.dylib
+            WCPopDiag.dylib
+            WCFixJump-package.zip
+            WCPopDiag-package.zip
